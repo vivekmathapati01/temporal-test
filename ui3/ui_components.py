@@ -96,13 +96,14 @@ def render_approval_form(handle, progress: dict):
                         st.session_state["last_action"] = f"{action}: {comments}"
 
 
-def render_workflow_status(handle, progress: dict):
+def render_workflow_status(handle, progress: dict, campaign_id: str):
     """
-    Render workflow status indicator with Temporal UI link.
+    Render workflow status indicator with Temporal UI link for the main app.
 
     Args:
         handle: Workflow handle
         progress: Progress dictionary from workflow query
+        campaign_id: Campaign ID
     """
     # Status indicator mapping
     status_map = {
@@ -116,8 +117,31 @@ def render_workflow_status(handle, progress: dict):
     with st.status(f"{icon} Workflow status: {progress['status']}", expanded=True):
         temporal_url = f"{config.temporal_ui_url}/namespaces/{config.namespace}/workflows/{handle.id}"
         st.write(f"[View in Temporal UI]({temporal_url})")
-        campaign_id = st.session_state.campaign_id
         st.write(f"**Campaign ID:** {campaign_id}")
+
+
+def render_viewer_workflow_status(handle, progress: dict, workflow_id: str):
+    """
+    Render workflow status indicator specifically for the viewer page.
+
+    Args:
+        handle: Workflow handle
+        progress: Progress dictionary from workflow query
+        workflow_id: The ID of the workflow being viewed.
+    """
+    # Status indicator mapping
+    status_map = {
+        'running': ('running', '⏳'),
+        'waiting_for_approval': ('running', '⏸️'),
+        'completed': ('complete', '✅'),
+        'failed': ('error', '❌')
+    }
+    state, icon = status_map.get(progress['status'], ('running', '⏳'))
+
+    with st.status(f"{icon} Workflow status: {progress['status']}", expanded=True):
+        temporal_url = f"{config.temporal_ui_url}/namespaces/{config.namespace}/workflows/{handle.id}"
+        st.write(f"[View in Temporal UI]({temporal_url})")
+        st.write(f"**Workflow ID:** {workflow_id}")
 
 
 def check_and_display_completion(handle, progress: dict):

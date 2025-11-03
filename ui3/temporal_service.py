@@ -136,3 +136,119 @@ async def check_workflow_completion(handle, timeout: float = 0.1):
         Exception if workflow failed
     """
     return await asyncio.wait_for(handle.result(), timeout=timeout)
+
+
+async def list_workflows_async(page_size: int = 100):
+    """
+    List all workflows from Temporal server.
+
+    Args:
+        page_size: Number of workflows to fetch per page
+
+    Returns:
+        List of workflow execution info
+    """
+    try:
+        client = await Client.connect(config.server_address, namespace=config.namespace)
+        workflows = []
+
+        async for workflow in client.list_workflows():
+            workflows.append({
+                'id': workflow.id,
+                'run_id': workflow.run_id,
+                'workflow_type': workflow.workflow_type,
+                'status': workflow.status.name,
+                'start_time': workflow.start_time,
+                'execution_time': workflow.execution_time,
+                'close_time': workflow.close_time,
+            })
+            if len(workflows) >= page_size:
+                break
+
+        return workflows
+    except Exception as e:
+        st.error(f"Error listing workflows: {e}")
+        return []
+
+
+def list_workflows(page_size: int = 100):
+    """Synchronous wrapper to list workflows."""
+    return asyncio.run(list_workflows_async(page_size))
+
+
+async def get_workflow_handle_async(workflow_id: str, run_id: str = None):
+    """
+    Get handle for an existing workflow.
+
+    Args:
+        workflow_id: Workflow ID
+        run_id: Optional run ID
+
+    Returns:
+        Workflow handle
+    """
+    try:
+        client = await Client.connect(config.server_address, namespace=config.namespace)
+        handle = client.get_workflow_handle(workflow_id, run_id=run_id)
+        return handle
+    except Exception as e:
+        st.error(f"Error getting workflow handle: {e}")
+        return None
+
+
+def get_workflow_handle(workflow_id: str, run_id: str = None):
+    """Synchronous wrapper to get workflow handle."""
+    return asyncio.run(get_workflow_handle_async(workflow_id, run_id))
+
+
+async def terminate_workflow_async(workflow_id: str, run_id: str = None, reason: str = "Terminated by user"):
+    """
+    Terminate a running workflow.
+
+    Args:
+        workflow_id: Workflow ID
+        run_id: Optional run ID
+        reason: Reason for termination
+
+    Returns:
+        True if successful, False otherwise
+    """
+    try:
+        client = await Client.connect(config.server_address, namespace=config.namespace)
+        handle = client.get_workflow_handle(workflow_id, run_id=run_id)
+        await handle.terminate(reason)
+        return True
+    except Exception as e:
+        st.error(f"Error terminating workflow: {e}")
+        return False
+
+
+def terminate_workflow(workflow_id: str, run_id: str = None, reason: str = "Terminated by user"):
+    """Synchronous wrapper to terminate workflow."""
+    return asyncio.run(terminate_workflow_async(workflow_id, run_id, reason))
+
+
+async def cancel_workflow_async(workflow_id: str, run_id: str = None):
+    """
+    Cancel a running workflow (graceful cancellation).
+
+    Args:
+        workflow_id: Workflow ID
+        run_id: Optional run ID
+
+    Returns:
+        True if successful, False otherwise
+    """
+    try:
+        client = await Client.connect(config.server_address, namespace=config.namespace)
+        handle = client.get_workflow_handle(workflow_id, run_id=run_id)
+        await handle.cancel()
+        return True
+    except Exception as e:
+        st.error(f"Error canceling workflow: {e}")
+        return False
+
+
+def cancel_workflow(workflow_id: str, run_id: str = None):
+    """Synchronous wrapper to cancel workflow."""
+    return asyncio.run(cancel_workflow_async(workflow_id, run_id))
